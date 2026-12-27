@@ -132,8 +132,7 @@ def auto_fetch_latest_two(out_dir: Path, start_date: datetime.date = None, max_l
     found = []
     for delta in range(max_lookback):
         d = ref - datetime.timedelta(days=delta)
-        if d.weekday() >= 5:
-            continue
+        # Special sessions can be the target date or the previous session.
         path = download_nse_csv(d, out_dir)
         if path is not None:
             found.append(path)

@@ -7,7 +7,7 @@ DAY = date(2026, 12, 24)
 
 class Checks(unittest.TestCase):
     def test_skip(self):
-        for now in [datetime(2026,12,27,19), datetime(2026,12,24,17,59)]:
+        for now in [datetime(2026,12,27,19,44), datetime(2026,12,24,19,44,59)]:
             with patch.object(daily.dt, 'datetime') as clock, patch.object(daily.oi,'download_nse_csv') as get:
                 clock.now.return_value = now
                 daily.main()
@@ -16,9 +16,27 @@ class Checks(unittest.TestCase):
     def test_stale_or_missing(self):
         for path in (None, 'stale'):
             with patch.object(daily.dt,'datetime') as clock, patch.object(daily.oi,'download_nse_csv',return_value=path), patch.object(daily.oi,'parse_nse_oi_csv',return_value={'report_date':date(2026,12,23)}), patch.object(daily.subprocess,'run') as run:
-                clock.now.return_value=datetime(2026,12,24,19)
+                clock.now.return_value=datetime(2026,12,24,19,45)
                 daily.main()
                 run.assert_not_called()
+
+    def test_special_sessions_and_closed_days(self):
+        for day in [date(2026,1,31), date(2026,2,1), date(2026,12,25), DAY]:
+            for published in (True, False):
+                with patch.object(daily.dt,'datetime') as clock, patch.object(daily.oi,'download_nse_csv',return_value='csv' if published else None) as get, patch.object(daily.oi,'parse_nse_oi_csv',return_value={'report_date':day}), patch.object(daily.publication,'fetch',return_value=None) as book, patch.object(daily.subprocess,'run') as run:
+                    clock.now.return_value = datetime(day.year,day.month,day.day,19,45)
+                    daily.main()
+                    get.assert_called_once_with(day, daily.Path('build'))
+                    self.assertEqual(book.call_count, int(published))
+                    run.assert_not_called()
+
+    def test_sunday_can_be_current_or_prior_session(self):
+        fri, sun, mon = date(2026,1,30), date(2026,2,1), date(2026,2,2)
+        def published(day, folder):
+            return day if day in (fri, sun, mon) else None
+        with patch.object(daily.oi, 'download_nse_csv', side_effect=published):
+            self.assertEqual(daily.oi.auto_fetch_latest_two(None, sun), (sun, fri))
+            self.assertEqual(daily.oi.auto_fetch_latest_two(None, mon), (mon, sun))
 
     def test_duplicate(self):
         day = DAY.isoformat()

@@ -14,8 +14,9 @@ def status(message):
 
 def main():
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
-    if now.weekday() >= 5 or now.hour < 18:
-        status("Skipped. Weekend or before 18:00 IST.")
+    # The presence of verified exchange files decides whether a session took place.
+    if (now.hour, now.minute) < (19, 45):
+        status("Skipped. Before 19:45 IST.")
         return
     day = now.date()
     folder = Path('build')

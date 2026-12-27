@@ -1,6 +1,6 @@
 # Daily OI starter
 
-Private repository. Keep main as the default branch. GitHub checks on weekdays every 30 minutes from 18:15 through 21:15 IST, subject to Actions scheduling delays. Each scheduled check exits if the scheduled PDF for that IST date already exists. Run Daily OI manually in check-bot mode to verify credentials or draft mode after publication. Both manual modes prevent sending. A skipped run creates no PDF.
+Private repository. Keep main as the default branch. GitHub checks at 19:45, 20:15, 20:45 and 21:15 IST every calendar day, subject to Actions scheduling delays. Scheduled checks, webhook checks and current-day drafts wait until 19:45 IST. Weekend and holiday openings qualify when the official dated F&O reports and cash inputs are published. Closed days produce no PDF. The prior session search also includes weekend openings. Each scheduled check exits if the scheduled PDF for that IST date already exists. Run Daily OI manually in check-bot mode to verify credentials or draft mode after publication. Both manual modes prevent sending.
 
 ## Publication webhook
 

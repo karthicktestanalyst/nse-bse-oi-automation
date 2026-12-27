@@ -31,7 +31,7 @@ class Publication(unittest.TestCase):
                     p.check_file(file, DAY)
 
     def test_missing_book(self):
-        when = datetime.datetime(2026,12,24,19)
+        when = datetime.datetime(2026,12,24,19,45)
         with patch.object(daily.dt,'datetime') as clock, patch.object(daily.oi,'download_nse_csv',return_value='ok'), patch.object(daily.oi,'parse_nse_oi_csv',return_value={'report_date':DAY}), patch.object(p,'fetch',return_value=None), patch.object(daily.subprocess,'run') as run:
             clock.now.return_value = when
             daily.main()

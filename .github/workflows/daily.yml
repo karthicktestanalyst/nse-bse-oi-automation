@@ -11,8 +11,9 @@ on:
         default: draft
         required: true
   schedule:
-    - cron: '45 12-15 * * 1-5' # 18:15, 19:15, 20:15, 21:15 IST
-    - cron: '15 13-15 * * 1-5' # 18:45, 19:45, 20:45 IST
+    # All calendar days, including special NSE weekend and holiday sessions.
+    - cron: '15 14,15 * * *' # 19:45 and 20:45 IST
+    - cron: '45 14,15 * * *' # 20:15 and 21:15 IST
 permissions:
   contents: read
   actions: read
