@@ -38,12 +38,15 @@ jobs:
       - name: Historical report test without Telegram
         if: inputs.mode == 'historical-test'
         run: python scripts/historical.py
-      - name: Keep test PDF separate
+      - name: Keep historical reports separate
         if: inputs.mode == 'historical-test'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: historical-test
-          path: build/test-24122026.pdf
+          path: |
+            build/test-24122026.pdf
+            build/reports/*.pdf
+            build/reports/*.xlsx
           if-no-files-found: error
           retention-days: 3
       - name: Verify bot and group without posting
@@ -63,12 +66,15 @@ jobs:
         if: (github.event_name == 'schedule' && steps.previous.outputs.pending == 'yes') || github.event_name == 'repository_dispatch' || inputs.mode == 'draft'
         id: build
         run: python scripts/daily.py
-      - name: Keep PDF for review
+      - name: Archive daily reports for review
         if: steps.build.outputs.pdf != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: oi-${{ github.event_name }}-${{ steps.build.outputs.day }}
-          path: ${{ steps.build.outputs.pdf }}
+          path: |
+            ${{ steps.build.outputs.pdf }}
+            build/reports/*.pdf
+            build/reports/*.xlsx
           if-no-files-found: error
           retention-days: 7
       - name: Check for previous delivery attempts

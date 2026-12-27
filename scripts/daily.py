@@ -47,6 +47,7 @@ def main():
     target = folder / ('Participant_OI_' + day.strftime('%d%m%Y') + '.pdf')
     subprocess.run([sys.executable, str(Path(oi.__file__)), '--auto-fetch',
         '--target-date',day.strftime('%d%m%Y'),'--out-dir',str(folder),
+        '--bundle-dir', str(folder / 'reports'),
         '--fii-stats-curr',str(book),'--context-json',str(context),'--pdf-out',str(target),'--no-send'], check=True)
     if not target.read_bytes().startswith(b'%PDF-'):
         raise RuntimeError("PDF generation failed")

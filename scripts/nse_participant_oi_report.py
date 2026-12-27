@@ -1733,6 +1733,7 @@ def main():
     parser.add_argument("--no-pdf", action="store_true", help="Skip bilingual PDF generation/sending")
     parser.add_argument("--no-send", action="store_true", help="Compute and validate without sending to Telegram")
     parser.add_argument("--print-draft", action="store_true", help="Print the Telegram message drafts")
+    parser.add_argument("--bundle-dir", help="Generate pre-trade PDF, guide and Excel calculator")
     args = parser.parse_args()
 
     comp_files = {}
@@ -1833,6 +1834,12 @@ def main():
         generate_bilingual_pdf(curr, prev, an, ctx, pdf_path, opt3_bundle=opt3_bundle)
         print(f"PDF_GENERATED: path={pdf_path} bytes={pdf_path.stat().st_size}")
 
+    if args.bundle_dir:
+        from report_data import assemble
+        from package_reports import generate
+        files = dict(nse_bhav_curr=nse_bhav_c, nse_bhav_prev=nse_bhav_p,
+                     bse_bhav_curr=bse_bhav_c, bse_bhav_prev=bse_bhav_p)
+        generate(assemble(curr, prev, an, nf_main, ctx, opt3_bundle, files), Path(args.bundle_dir))
     if args.parts:
         wanted = [int(x.strip()) for x in args.parts.split(",") if x.strip()]
         selected = [messages[idx - 1] for idx in wanted]

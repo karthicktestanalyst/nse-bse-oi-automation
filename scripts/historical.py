@@ -19,6 +19,7 @@ context.write_text(json.dumps(dict(fii_cash_net=-1855.15, dii_cash_net=2211.20,
     dii_cash_sell=12281.71)), encoding='utf8')
 result = subprocess.run([sys.executable, oi.__file__, '--no-send', '--auto-fetch',
     '--target-date', '24122026', '--out-dir', str(folder), '--context-json', str(context),
+    '--bundle-dir', str(folder / 'reports'),
     '--pdf-out', str(folder / 'test-24122026.pdf')], check=True, stdout=subprocess.PIPE,
     text=True, encoding='utf8')
 print(result.stdout)
