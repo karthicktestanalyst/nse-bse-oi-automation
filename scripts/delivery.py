@@ -110,22 +110,17 @@ def main():
     digest,items=load(Path('build/reports'),day)
     state=json.loads(STATE.read_text(encoding='ascii'))
     check(state,digest,day)
-    send_bundle(day,items,state)
-
-
-def send_bundle(day,items,state,*,test=False):
     key=bot.bot_token()
     chat=bot.expected_identity()[0]
     bot.verify_fii_bot(key,chat)
 
     def post(i,item):
-        if not test and datetime.now(IST).date()!=day:
+        if datetime.now(IST).date()!=day:
             raise RuntimeError('Session changed')
-        prefix='TEST • 24 Dec 2026 • Historical only\n' if test else ''
         if i<12:
-            receipt=bot.tg_call(key,'sendMessage',dict(chat_id=chat,text=prefix+item,parse_mode='HTML'))['result']
+            receipt=bot.tg_call(key,'sendMessage',dict(chat_id=chat,text=item,parse_mode='HTML'))['result']
         else:
-            receipt=bot.tg_upload_document(key,chat,item,prefix+f'{day} • {TITLES[i-12]}')['result']
+            receipt=bot.tg_upload_document(key,chat,item,f'{day} • {TITLES[i-12]}')['result']
             if receipt.get('document',{}).get('file_name')!=item.name:
                 raise RuntimeError('Unexpected document receipt')
         bot.verify_fii_receipt(receipt,chat)
