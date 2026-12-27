@@ -1,0 +1,37 @@
+name: One-time approved PDF delivery audit
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.run_number == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Retrieve reviewed 24 December PDF
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52113548842 -n historical-test -D build
+      - name: Send only the verified historical test document
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          import nse_participant_oi_report as report
+          path = Path('build/test-24122026.pdf')
+          if hashlib.sha256(path.read_bytes()).hexdigest() != '04594d4310bff798e231fd3412544cd13f13788611d058a51e1a2bac05cf7bf5':
+              raise SystemExit('Unexpected PDF. No delivery.')
+          label = path.rename('build/TEST-Historical-OI-24-Dec-2026.pdf')
+          caption = '<b>TEST ONLY | 24 December 2026</b>\nHistorical NSE and BSE report for bot delivery verification. Please disregard for trading.'
+          mid, _, _ = report.send_document_to_telegram(label, caption)
+          print('Verified bot document receipt. Message ID', int(mid))
+          PY
