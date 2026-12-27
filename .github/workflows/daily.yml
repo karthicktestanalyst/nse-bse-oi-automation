@@ -5,8 +5,8 @@ on:
       mode:
         description: Select a read-only test
         type: choice
-        options: [check-bot, draft]
-        default: check-bot
+        options: [draft, check-bot, historical-test]
+        default: draft
         required: true
   schedule:
     - cron: '45 13 * * 1-5' # 19:15 IST Monday through Friday
@@ -28,6 +28,17 @@ jobs:
           persist-credentials: false
       - name: Check Python files
         run: python -m compileall -q scripts
+      - name: Historical report test without Telegram
+        if: inputs.mode == 'historical-test'
+        run: python scripts/historical.py
+      - name: Keep test PDF separate
+        if: inputs.mode == 'historical-test'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: historical-test
+          path: build/test-24122026.pdf
+          if-no-files-found: error
+          retention-days: 3
       - name: Verify bot and group without posting
         if: inputs.mode == 'check-bot'
         env:
