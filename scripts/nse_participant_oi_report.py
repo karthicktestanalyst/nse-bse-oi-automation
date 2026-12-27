@@ -199,6 +199,8 @@ def parse_nse_oi_csv(path: Path):
     for req_key in PARTICIPANTS + ["TOTAL"]:
         if req_key not in data:
             raise ValueError(f"Missing participant row {req_key!r} in {path}")
+        if len(data[req_key]) != 14 or any(x < 0 for x in data[req_key].values()):
+            raise ValueError("Incomplete or invalid participant OI values")
 
     return {
         "path": str(path),
@@ -1765,7 +1767,8 @@ def main():
         if prev['report_date'] >= start_dt:
             raise RuntimeError("Invalid previous session")
     if args.auto_fetch:
-        comp_files = opt3.auto_fetch_companion_files(curr["report_date"], prev["report_date"], out_dir)
+        comp_files = opt3.auto_fetch_companion_files(curr["report_date"], prev["report_date"], out_dir,
+            Path(args.fii_stats_curr) if args.fii_stats_curr else None)
 
     an = compute_analytics(curr, prev)
 
@@ -1776,6 +1779,10 @@ def main():
     bse_bhav_p = Path(args.bse_bhav_prev) if args.bse_bhav_prev else comp_files.get("bse_bhav_prev")
     fii_xls_c = Path(args.fii_stats_curr) if args.fii_stats_curr else comp_files.get("fii_stats_curr")
     fii_xls_p = Path(args.fii_stats_prev) if args.fii_stats_prev else comp_files.get("fii_stats_prev")
+    if args.auto_fetch:
+        import publication
+        publication.check_file(fii_xls_c, curr["report_date"])
+        publication.check_file(fii_xls_p, prev["report_date"])
     bse_part_p = Path(args.bse_part_json) if args.bse_part_json else None
 
     stk_blk = opt3.compute_stock_options_block(curr, prev, an)

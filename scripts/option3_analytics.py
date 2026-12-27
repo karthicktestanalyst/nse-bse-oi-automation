@@ -64,11 +64,16 @@ def download_url(url: str, dest: Path, referer: str) -> Path | None:
         return None
 
 
-def auto_fetch_companion_files(curr_dt: datetime.date, prev_dt: datetime.date, out_dir: Path):
+def auto_fetch_companion_files(curr_dt: datetime.date, prev_dt: datetime.date, out_dir: Path, verified_curr=None):
+    import publication
     res = {}
     for tag, dt in [("curr", curr_dt), ("prev", prev_dt)]:
         ymd = dt.strftime("%Y%m%d")
-        dmy = dt.strftime("%d-%b-%Y")
+        xls = verified_curr if tag == "curr" and verified_curr else publication.fetch(dt, out_dir)
+        if not xls:
+            raise RuntimeError(f"Waiting for validated {publication.filename(dt)}.")
+        publication.check_file(xls, dt)
+        res[f"fii_stats_{tag}"] = xls
         res[f"nse_bhav_{tag}"] = download_url(
             NSE_BHAV_URL.format(yyyymmdd=ymd),
             out_dir / f"BhavCopy_NSE_FO_{ymd}.csv.zip",
@@ -78,11 +83,6 @@ def auto_fetch_companion_files(curr_dt: datetime.date, prev_dt: datetime.date, o
             BSE_BHAV_URL.format(yyyymmdd=ymd),
             out_dir / f"BhavCopy_BSE_FO_{ymd}.CSV",
             "https://www.bseindia.com/markets/Derivatives/DeriReports/DeriMarketDisclosures_pg.aspx",
-        )
-        res[f"fii_stats_{tag}"] = download_url(
-            NSE_FII_STATS_URL.format(ddmmmyyyy=dmy),
-            out_dir / f"fii_stats_{dmy}.xls",
-            "https://www.nseindia.com/all-reports-derivatives",
         )
     return res
 
@@ -618,7 +618,11 @@ def _read_xls_rows(path: Path):
     def read_chain(start, size=None):
         out = bytearray()
         s = start
+        seen = set()
         while s < 0xFFFFFFFA:
+            if s in seen or (s + 2) * sector_size > len(data):
+                raise ValueError("Invalid Excel sector chain")
+            seen.add(s)
             off = (s + 1) * sector_size
             out.extend(data[off : off + sector_size])
             s = fat[s]
@@ -644,7 +648,11 @@ def _read_xls_rows(path: Path):
     def read_mini(start, size):
         out = bytearray()
         s = start
+        seen = set()
         while s < 0xFFFFFFFA:
+            if s in seen or (s + 1) * mini_sector_size > len(mini_stream):
+                raise ValueError("Invalid Excel mini sector chain")
+            seen.add(s)
             off = s * mini_sector_size
             out.extend(mini_stream[off : off + mini_sector_size])
             s = minifat[s]
