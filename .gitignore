@@ -1,0 +1,11 @@
+build/
+.env*
+*.log
+*.pdf
+*.xlsx
+*.csv
+*.zip
+*.bot-receipt
+__pycache__/
+*.key
+*.pem

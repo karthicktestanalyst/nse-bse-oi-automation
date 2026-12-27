@@ -1,0 +1,57 @@
+name: Daily OI
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Select a read-only test
+        type: choice
+        options: [check-bot, draft]
+        default: check-bot
+        required: true
+  schedule:
+    - cron: '45 13 * * 1-5' # 19:15 IST Monday through Friday
+permissions:
+  contents: read
+concurrency:
+  group: daily-oi
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Python files
+        run: python -m compileall -q scripts
+      - name: Verify bot and group without posting
+        if: inputs.mode == 'check-bot'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
+        run: python scripts/send_fii_pdfs.py --check-only
+      - name: Build standard report
+        if: github.event_name == 'schedule' || inputs.mode == 'draft'
+        id: build
+        run: python scripts/daily.py
+      - name: Keep PDF for review
+        if: steps.build.outputs.pdf != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-oi
+          path: ${{ steps.build.outputs.pdf }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Send one standard PDF on scheduled runs only
+        if: github.event_name == 'schedule' && github.run_attempt == 1 && steps.build.outputs.pdf != '' && vars.ENABLE_BOT_DELIVERY == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
+          PDF_PATH: ${{ steps.build.outputs.pdf }}
+        run: python scripts/send_fii_pdfs.py "$env:PDF_PATH"
