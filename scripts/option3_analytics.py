@@ -509,7 +509,9 @@ def analyze_udiff_symbol(rows, sym: str):
     # Nearest LIVE active expiry for Max Pain & Top Strikes (skip today's expired contracts on expiry day)
     trad_dt = max((r.get("TradDt", "").strip() for r in opts if r.get("TradDt", "").strip()), default="")
     expiries = sorted({r.get("XpryDt", "").strip() for r in opts if r.get("XpryDt", "").strip()})
-    live_expiries = [e for e in expiries if not trad_dt or e > trad_dt] or expiries
+    live_expiries = [e for e in expiries if trad_dt and e > trad_dt]
+    if not live_expiries:
+        return None
     near_exp = live_expiries[0] if live_expiries else ""
     near_opts = [r for r in opts if r.get("XpryDt", "").strip() == near_exp]
 

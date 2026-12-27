@@ -1,6 +1,7 @@
 """Use the session in India. Never send a fallback report."""
 import datetime as dt
-import os, sys, subprocess
+import json, os, sys, subprocess
+import market_cash
 from pathlib import Path
 import nse_participant_oi_report as oi
 
@@ -19,13 +20,16 @@ def main():
     if oi.parse_nse_oi_csv(path)['report_date'] != day:
         print("::warning::NSE internal report date mismatch. No PDF.")
         return
+    context = folder / day.strftime('context_%d%m%Y.json')
+    context.write_text(json.dumps(market_cash.fetch(day)), encoding='utf8')
     target = folder / ('Participant_OI_' + day.strftime('%d%m%Y') + '.pdf')
     subprocess.run([sys.executable, str(Path(oi.__file__)), '--auto-fetch',
         '--target-date',day.strftime('%d%m%Y'),'--out-dir',str(folder),
-        '--pdf-out',str(target),'--no-send'], check=True)
+        '--context-json',str(context),'--pdf-out',str(target),'--no-send'], check=True)
     if not target.read_bytes().startswith(b'%PDF-'):
         raise RuntimeError("PDF generation failed")
     with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as out:
         print('pdf='+target.as_posix(),file=out)
+        print('day='+day.isoformat(),file=out)
 if __name__ == '__main__':
     main()

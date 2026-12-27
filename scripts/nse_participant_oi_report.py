@@ -1780,6 +1780,16 @@ def main():
 
     stk_blk = opt3.compute_stock_options_block(curr, prev, an)
     bhav_blk = opt3.compute_bhavcopy_indices(nse_bhav_c, nse_bhav_p, bse_bhav_c, bse_bhav_p)
+    if args.auto_fetch and start_dt:
+        if not all([nse_bhav_c, nse_bhav_p, fii_xls_c, fii_xls_p]):
+            raise RuntimeError("Missing NSE companion report. No scored PDF.")
+        for file, session in [(nse_bhav_c, curr), (nse_bhav_p, prev)]:
+            rows = opt3.read_udiff_rows(file)
+            for sym in ("NIFTY", "BANKNIFTY"):
+                if not opt3.analyze_udiff_symbol(rows, sym):
+                    raise RuntimeError("Missing live NSE expiry.")
+            if {row["TradDt"].strip() for row in rows} != {session["report_date"].isoformat()}:
+                raise RuntimeError("NSE bhavcopy date mismatch.")
     fii_blk = opt3.parse_fii_stats_pair(fii_xls_c, fii_xls_p)
     bse_blk = opt3.compute_bse_participant_block(bse_part_p)
     opt3_bundle = {"stk": stk_blk, "bhav": bhav_blk, "fii": fii_blk, "bse": bse_blk}

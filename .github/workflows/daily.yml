@@ -12,6 +12,7 @@ on:
     - cron: '45 13 * * 1-5' # 19:15 IST Monday through Friday
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: daily-oi
   cancel-in-progress: false
@@ -28,6 +29,8 @@ jobs:
           persist-credentials: false
       - name: Check Python files
         run: python -m compileall -q scripts
+      - name: Check date, publication, duplicate and cash guards
+        run: python scripts/test_guards.py
       - name: Historical report test without Telegram
         if: inputs.mode == 'historical-test'
         run: python scripts/historical.py
@@ -58,8 +61,23 @@ jobs:
           path: ${{ steps.build.outputs.pdf }}
           if-no-files-found: error
           retention-days: 7
-      - name: Send one standard PDF on scheduled runs only
+      - name: Check for previous delivery attempts
+        id: guard
         if: github.event_name == 'schedule' && github.run_attempt == 1 && steps.build.outputs.pdf != '' && vars.ENABLE_BOT_DELIVERY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ steps.build.outputs.day }}
+        run: python scripts/reserve.py
+      - name: Reserve the date before attempting Telegram delivery
+        if: steps.guard.outputs.ready == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oi-delivery-${{ steps.build.outputs.day }}
+          path: build/reservation.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Send one standard PDF on scheduled runs only
+        if: steps.guard.outputs.ready == 'yes'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
