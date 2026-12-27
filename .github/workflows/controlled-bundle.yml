@@ -1,0 +1,32 @@
+name: Controlled historical bundle
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  controlled:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_number == 1 && github.run_attempt == 1
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python scripts/historical.py
+      - name: Send one labeled historical bundle
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          @'
+          import sys
+          sys.path.insert(0,'scripts')
+          import delivery as d
+          day=d.date(2026,12,24)
+          digest,items=d.load(d.Path('build/reports'),day)
+          assert all(len(m)<4050 for m in items[:12])
+          state=dict(day=day.isoformat(),digest=digest,ids=[],pending=None)
+          d.send_bundle(day,items,state,test=True)
+          '@ | python -
