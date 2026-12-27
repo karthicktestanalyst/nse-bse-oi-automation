@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONUTF8: '1'
+      SPECIAL_SESSIONS: ${{ vars.SPECIAL_SESSIONS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,11 +57,12 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
         run: python scripts/send_fii_pdfs.py --check-only
-      - name: Check for an existing scheduled PDF
+      - name: Check scheduled archive and prior delivery receipts
         id: previous
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
+          ENABLED: ${{ vars.ENABLE_BOT_DELIVERY }}
         run: python scripts/previous.py
       - name: Verify NSE publication and build standard report
         if: (github.event_name == 'schedule' && steps.previous.outputs.pending == 'yes') || github.event_name == 'repository_dispatch' || inputs.mode == 'draft'
@@ -75,28 +77,38 @@ jobs:
             ${{ steps.build.outputs.pdf }}
             build/reports/*.pdf
             build/reports/*.xlsx
+            build/reports/messages.json
           if-no-files-found: error
           retention-days: 7
       - name: Check for previous delivery attempts
         id: guard
-        if: github.event_name == 'schedule' && github.run_attempt == 1 && steps.build.outputs.pdf != '' && vars.ENABLE_BOT_DELIVERY == 'true'
+        if: github.event_name == 'schedule' && github.run_attempt == 1 && (steps.build.outputs.pdf != '' || steps.previous.outputs.resume != '') && vars.ENABLE_BOT_DELIVERY == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          DAY: ${{ steps.build.outputs.day }}
+          DAY: ${{ steps.build.outputs.day || steps.previous.outputs.resume }}
         run: python scripts/reserve.py
-      - name: Reserve the date before attempting Telegram delivery
+      - name: Record delivery start before any Telegram request
+        id: marker
         if: steps.guard.outputs.ready == 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: oi-delivery-${{ steps.build.outputs.day }}
+          name: oi-start-${{ steps.build.outputs.day || steps.previous.outputs.resume }}-${{ github.run_id }}
           path: build/reservation.txt
           if-no-files-found: error
           retention-days: 7
-      - name: Send one standard PDF on scheduled runs only
+      - name: Send pending messages and three documents on scheduled runs only
         if: steps.guard.outputs.ready == 'yes'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_BOT_ID: ${{ secrets.TELEGRAM_BOT_ID }}
-          PDF_PATH: ${{ steps.build.outputs.pdf }}
-        run: python scripts/send_fii_pdfs.py "$env:PDF_PATH"
+          DAY: ${{ steps.build.outputs.day || steps.previous.outputs.resume }}
+          ENABLED: ${{ vars.ENABLE_BOT_DELIVERY }}
+        run: python scripts/delivery.py
+      - name: Persist confirmed message IDs even after an interrupted delivery
+        if: always() && steps.marker.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oi-receipts-${{ steps.build.outputs.day || steps.previous.outputs.resume }}-${{ github.run_id }}
+          path: build/receipts.json
+          if-no-files-found: error
+          retention-days: 7

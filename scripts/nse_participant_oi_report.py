@@ -1555,6 +1555,10 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Rejected(RuntimeError):
+    """Explicit Telegram rejection. A later scheduled retry is safe."""
+
+
 def _telegram_post(req, timeout):
     # Never log request URLs, response bodies, or transport exceptions.
     try:
@@ -1564,6 +1568,8 @@ def _telegram_post(req, timeout):
             raise RuntimeError()
         return result
     except urllib.error.HTTPError as exc:
+        if exc.code in (400,401,403,404,413,429):
+            raise Rejected(f"Telegram rejected request (HTTP {exc.code}).") from None
         raise RuntimeError(f"Telegram HTTP {exc.code}. Check delivery before retrying.") from None
     except Exception:
         raise RuntimeError("Telegram request failed. Check delivery before retrying.") from None
@@ -1643,10 +1649,11 @@ def tg_upload_document(token, chat_id, file_path: Path, caption: str):
             f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
             f"{val}\r\n"
         )
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if file_path.suffix == ".xlsx" else "application/pdf"
     header = (
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="document"; filename="{file_path.name}"\r\n'
-        f"Content-Type: application/pdf\r\n\r\n"
+        f"Content-Type: {mime}\r\n\r\n"
     )
     body = (
         "".join(parts).encode("utf-8")
@@ -1807,6 +1814,18 @@ def main():
     ta_parts = [m.replace("பகுதி 1/3", "பகுதி 1/4").replace("பகுதி 2/3", "பகுதி 2/4").replace("பகுதி 3/3", "பகுதி 3/4") for m in base_msgs[3:6]] + [ta_opt3_msg]
     ml_parts = base_msgs[6:9] + [ml_opt3_msg]
     messages = en_parts + ta_parts + ml_parts
+    if args.bundle_dir:
+        import market_context, delivery
+        for offset,label in enumerate(('Next session','அடுத்த வர்த்தக நாள்','അടുത്ത വ്യാപാര ദിവസം')):
+            messages[4*offset] += '\n' + market_context.line(ctx) + '\n' + label + ' ' + ctx.get('next_session','—')
+            table = ctx.get('bse_table_2') or {}
+            if table.get('date') == curr['report_date'].isoformat():
+                rows = ['BSE Table 2     Fut        CE        PE']
+                for group in ('FII','DII','Pro','Client'):
+                    values = [table[group][k+'l']-table[group][k+'s'] for k in ('fut_idx_','opt_idx_c','opt_idx_p')]
+                    rows.append(f'{group:7}' + ''.join(f'{v:10,d}' for v in values))
+                messages[4*offset+3] += '\n<pre>' + '\n'.join(rows) + '</pre>'
+        messages = delivery.prepare(messages)
 
     nf_main = opt3.compute_noise_filter(curr, prev, an, ctx, opt3_bundle=opt3_bundle)
     print(
@@ -1840,6 +1859,7 @@ def main():
         files = dict(nse_bhav_curr=nse_bhav_c, nse_bhav_prev=nse_bhav_p,
                      bse_bhav_curr=bse_bhav_c, bse_bhav_prev=bse_bhav_p)
         generate(assemble(curr, prev, an, nf_main, ctx, opt3_bundle, files), Path(args.bundle_dir))
+        delivery.save(Path(args.bundle_dir), curr['report_date'], messages)
     if args.parts:
         wanted = [int(x.strip()) for x in args.parts.split(",") if x.strip()]
         selected = [messages[idx - 1] for idx in wanted]

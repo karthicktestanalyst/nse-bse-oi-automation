@@ -80,6 +80,8 @@ def assemble(curr,prev,an,nf,ctx,extra,files):
         urls['fo_'+tag]=op.NSE_BHAV_URL.format(yyyymmdd=date.strftime('%Y%m%d'))
         urls['bse_'+tag]=op.BSE_BHAV_URL.format(yyyymmdd=date.strftime('%Y%m%d'))
         urls['fii_'+tag]='https://nsearchives.nseindia.in/content/fo/'+publication.filename(date)
+    import market_context as mc
+    urls.update(gift=mc.GIFT, india_indices=mc.INDEX.format(day), holidays=mc.HOL)
     chains=[]
     for ex,names in [('nse',['NIFTY','BANKNIFTY']),('bse',['SENSEX'])]:
         pair=[files.get(ex+'_bhav_'+t) for t in ('prev','curr')]
@@ -123,5 +125,7 @@ def assemble(curr,prev,an,nf,ctx,extra,files):
         moves=moves,summary=summary,monthly=str(monthly),base=BASE[nf['regime_code']],
         stockWeight=.5 if nf['regime_code']=='MONTHLY_EXPIRY_T0' else 1,
         nf=nf,pcr=[an['pcr_prev'],an['pcr_curr']],bse=bse,
+        market_line=mc.line(ctx), next_session=ctx.get('next_session','—'),
+        vix=ctx.get('india_vix'), gift=ctx.get('gift_nifty'),
         reconciled=all(an[x]['clean'] for x in ['rec_curr','rec_prev']))
 

@@ -70,6 +70,10 @@ def render(d, guide=False):
      tabs=''.join(f'<a href="#p{a}_{n}">{v}</a>' for a,v in enumerate(['English','தமிழ்','മലയാളം']))
      p.append(f'<section id="p{i}_{n}" lang="{["en","ta","ml"][i]}"><header>NSE &amp; BSE　 /　 F&amp;O　 •　 {curr}　 /　 {n:02} <div>{tabs}</div></header><main><h1>{tr(title)}</h1>')
     def end(tab,keys):
+     if num==1:
+      label=tr('Next scheduled session|அடுத்த வர்த்தக நாள்|അടുത്ത വ്യാപാര ദിവസം')
+      p.append(f'<aside>{d["market_line"]}<br>{label}　{d["next_session"]}</aside>')
+      keys+=' india_indices gift holidays'
      links=''.join(f'<a href="{d["urls"][k]}">{k.replace("_prev"," −1").replace("_curr","")}</a>' for k in keys.split() if k in d["urls"])
      p.append(f'</main><footer><span>Excel　 {tab}</span><span>{links}</span>{i*pages+num:02} / {pages*3:02}</footer></section>')
     def tx(x,t='p'):p.append('<'+t+'>'+tr(x)+'</'+t+'>')

@@ -130,7 +130,19 @@ for (let [index,z] of inp.chains.entries()){
  note(s,last+2,'Lower strikes pay calls. Higher strikes pay puts. Strike × units gives the amount needed for the weighted sums.')
 }
 s=ws.Markets
-init(s,'Index prices, futures and live options',[25,16,16,16,16,16,16,16,16,16,16],53)
+init(s,'Index prices, futures and live options',[25,16,16,16,16,16,16,16,16,16,16],57)
+sub(s,53,'Session context • missing values do not affect the score','L')
+head(s,54,['Index','Value','Change %','Time IST','Expiry','Source'])
+for(const [n,title,q,url] of [[55,'India VIX',inp.vix,urls.india_indices],[56,'GIFT Nifty',inp.gift,urls.gift]]){
+ put(s,'B'+n,title)
+ if(q){
+  val(s,'C'+n,q.price,real);val(s,'D'+n,q.change_pct/100,pct)
+  put(s,'E'+n,q.timestamp?.slice(11,16)??'Close')
+  if(q.expiry)put(s,'F'+n,q.expiry)
+ }else put(s,'C'+n,'Unavailable')
+ link(s,'G'+n,url,'NSE')
+}
+vrow(s,57,['Next session',inp.next_session]);link(s,'G57',urls.holidays,'Calendar')
 sub(s,5,'1   Index closes and percentage changes','H')
 head(s,7,['Index','prior','latest','Point change','Return','Published %','Live expiry'])
 inp.chains.forEach((z,i)=>{let r=i+8;vrow(s,r,[tab[i],...z.spots]);input(s,'C'+r+':D'+r,real);val(s,'H'+r,date(z.expiry),'dd mmm yy')})
@@ -260,6 +272,7 @@ note(s,19,'Estimated levels use rising OI within the distances on Markets. Publi
 sub(s,21,'How to follow the calculations','H')
 ;[['Positions','Read rows 8 to 37 across, then use rows 42 to 46 to combine futures and options.'],['Score','Follow column C from top to bottom. See the seven contributions in rows 43 to 49.'],['Markets','Check the prices, the two distance limits and the three confirmation votes.'],['Index tabs','Read columns B to J for units and contracts, K to N for levels, and O to S for payouts.'],['Cash, BSE and FII','Cash feeds the score. The other tables add context.'],['Checks','Review the exchange differences and long versus short totals before interpreting the result.']].forEach(([k,v],i)=>vrow(s,i+23,[k,v]))
 note(s,30,'Practice on a copy. Change Markets C14 from 2% to 1% and compare support. Restore 2% to reproduce the session.')
+note(s,32,inp.market_line+'   •   Next scheduled session '+inp.next_session)
 note(s,31,'Blue numbers are inputs. Parentheses indicate negative amounts. A zero is a valid observation. Use this session’s contracts.')
 if(tab.length<3)put(s,'B18','Sensex unavailable')
 s=ws.Checks

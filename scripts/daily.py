@@ -2,6 +2,7 @@
 import datetime as dt
 import json, os, sys, subprocess
 import market_cash
+import market_context
 import publication
 from pathlib import Path
 import nse_participant_oi_report as oi
@@ -43,6 +44,7 @@ def main():
     except (ValueError, OSError, KeyError):
         status("Waiting for verified NSE cash figures. No PDF.")
         return
+    cash.update(market_context.collect(day))
     context.write_text(json.dumps(cash), encoding='utf8')
     target = folder / ('Participant_OI_' + day.strftime('%d%m%Y') + '.pdf')
     subprocess.run([sys.executable, str(Path(oi.__file__)), '--auto-fetch',
