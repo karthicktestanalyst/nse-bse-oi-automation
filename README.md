@@ -22,4 +22,10 @@ Set Actions secrets TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_ID and TELEGRAM_CHAT_ID. Ke
 
 The standard generator checks provisional NSE cash flows for the current IST date. Missing or unreconciled cash inputs stop the run. Manual historical-test uses the 24 December 2026 NSE archives with known cash figures and checks for a score of -5. It cannot deliver. The daily runner does not collect supplementary VIX, GIFT or BSE Table 2 context. It does not recreate the separate 15-page and 21-page reports, workbook or HTML message series. Missing current NSE files and blocked downloads both cause skips. Check previous session, languages and fonts before enabling delivery.
 
-Keep credentials out of Git. Use read-only workflow permissions and protect main where available. Review edits to workflows and scripts before merging. Do not run untrusted code with bot credentials.
+## Repository safety
+
+Windows users can install the checkout-specific guard with `python security/install_hooks.py`. It verifies a fixed Gitleaks release against its SHA-256 checksum. The hook checks outgoing history for credentials, blocks deletion of main, and rejects non-fast-forward updates to main. Install it in each new clone. Local hooks can be bypassed and do not protect web edits.
+
+Repository security runs a read-only history scan on pushes and pull requests. No Telegram secrets are supplied to that job. A scan after a push cannot stop exposure of a committed credential. Revoke any leaked credential immediately, even if removed in a later commit.
+
+GitHub Actions are restricted to GitHub-owned actions and full commit pins. Dependabot reviews Actions versions weekly. Review changes to the scripts, Gitleaks checksums and workflow files before merging. Keep credentials out of Git and review the reporting information in logs and PDFs before considering public visibility.

@@ -1,0 +1,27 @@
+name: Repository security
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan history without printing secrets
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o scanner.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tar.gz' | sha256sum -c -
+          tar -xzf scanner.tar.gz gitleaks
+          printf '[extend]\nuseDefault = true\n' > rules.toml
+          touch empty.ignore
+          ./gitleaks git --redact=100 --no-banner --ignore-gitleaks-allow --config "$PWD/rules.toml" --gitleaks-ignore-path "$PWD/empty.ignore" --max-decode-depth 3 --log-opts="--all --full-history -m" "$GITHUB_WORKSPACE"
