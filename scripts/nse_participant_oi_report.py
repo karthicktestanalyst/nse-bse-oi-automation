@@ -1559,6 +1559,12 @@ class Rejected(RuntimeError):
     """Explicit Telegram rejection. A later scheduled retry is safe."""
 
 
+class Migrated(Rejected):
+    def __init__(self, target):
+        self.target = str(target)
+        super().__init__('Telegram reported a group migration')
+
+
 def _telegram_post(req, timeout):
     # Never log request URLs, response bodies, or transport exceptions.
     try:
@@ -1580,8 +1586,9 @@ def _telegram_post(req, timeout):
                     if hint in desc:
                         reason = hint
                         break
-                if error.get('parameters',{}).get('migrate_to_chat_id'):
-                    reason = 'group migrated to supergroup'
+                target=error.get('parameters',{}).get('migrate_to_chat_id')
+                if exc.code==400 and type(target) is int and target<0:
+                    raise Migrated(target) from None
             except (OSError,ValueError,AttributeError):
                 pass
             raise Rejected(f"Telegram rejected request (HTTP {exc.code}, {reason}).") from None

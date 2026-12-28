@@ -109,6 +109,17 @@ def trusted_trigger(env):
         and env['GITHUB_ACTOR']==env.get('GITHUB_REPOSITORY_OWNER'))
 
 
+def migrated_group(key,original,error):
+    if original!=bot.expected_identity()[0] or error.target==original:
+        raise bot.Rejected('Unexpected migration chain')
+    group=bot.tg_call(key,'getChat',dict(chat_id=error.target))['result']
+    if (str(group.get('id'))!=error.target or group.get('type')!='supergroup'
+            or group.get('title','').strip().casefold()!='fii data'):
+        raise bot.Rejected('Unexpected migration destination')
+    print('Verified Telegram migration to Fii data supergroup')
+    return error.target
+
+
 def main():
     day=datetime.now(IST).date()
     if (not trusted_trigger(os.environ) or os.getenv('GITHUB_REF')!='refs/heads/main'
@@ -120,9 +131,12 @@ def main():
     check(state,digest,day)
     key=bot.bot_token()
     chat=bot.expected_identity()[0]
-    bot.verify_fii_bot(key,chat)
+    try:
+        bot.verify_fii_bot(key,chat)
+    except bot.Migrated as error:
+        chat=migrated_group(key,chat,error)
 
-    def post(i,item):
+    def request(i,item):
         if datetime.now(IST).date()!=day:
             raise RuntimeError('Session changed')
         if i<12:
@@ -133,6 +147,15 @@ def main():
                 raise RuntimeError('Unexpected document receipt')
         bot.verify_fii_receipt(receipt,chat)
         return receipt['message_id']
+
+    def post(i,item):
+        nonlocal chat
+        try:
+            return request(i,item)
+        except bot.Migrated as error:
+            # Telegram rejected the original request. Only follow its authenticated target once.
+            chat=migrated_group(key,chat,error)
+            return request(i,item)
 
     try:
         deliver(items,state,post,write)

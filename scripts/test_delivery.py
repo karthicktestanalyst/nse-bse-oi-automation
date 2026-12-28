@@ -112,6 +112,16 @@ class Recovery(unittest.TestCase):
             with patch.dict(os.environ,GITHUB_RUN_ID='3'),patch.object(previous,'api',mock):
                 self.assertEqual(previous.history(DAY),(1,2))
 
+    def test_group_migration(self):
+        target=dict(id=-20,type='supergroup',title='Fii data')
+        with patch.object(d.bot,'expected_identity',return_value=('-10',42)),patch.object(d.bot,'tg_call') as call:
+            call.return_value=dict(result=target)
+            self.assertEqual(d.migrated_group('test','-10',d.bot.Migrated(-20)),'-20')
+            for changes in [dict(id=-21),dict(type='group'),dict(title='Other')]:
+                call.return_value=dict(result=dict(target,**changes))
+                with self.assertRaises(d.bot.Rejected):
+                    d.migrated_group('test','-10',d.bot.Migrated(-20))
+
     def test_html(self):
         parts=[f'<b>{tag} {i}/4</b> F&O' for tag in ('Part','பகுதி','ഭാഗം') for i in range(1,5)]
         checked=d.prepare(parts)
