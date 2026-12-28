@@ -101,9 +101,17 @@ def deliver(items,state,post,checkpoint,pause=time.sleep):
             pause(3.2)
 
 
+def trusted_trigger(env):
+    event=env.get('GITHUB_EVENT_NAME')
+    return event=='schedule' or (
+        event=='workflow_dispatch' and env.get('DELIVERY_MODE')=='backup-live'
+        and bool(env.get('GITHUB_ACTOR'))
+        and env['GITHUB_ACTOR']==env.get('GITHUB_REPOSITORY_OWNER'))
+
+
 def main():
     day=datetime.now(IST).date()
-    if (os.getenv('GITHUB_EVENT_NAME')!='schedule' or os.getenv('GITHUB_REF')!='refs/heads/main'
+    if (not trusted_trigger(os.environ) or os.getenv('GITHUB_REF')!='refs/heads/main'
             or os.getenv('ENABLED')!='true' or os.getenv('GITHUB_RUN_ATTEMPT')!='1'
             or os.getenv('DAY')!=day.isoformat()):
         raise RuntimeError('Live delivery is disabled or stale')

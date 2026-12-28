@@ -88,6 +88,30 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 previous.history(DAY)
 
+    def test_backup_requires_owner_and_live_mode(self):
+        env=dict(GITHUB_EVENT_NAME='workflow_dispatch',GITHUB_ACTOR='owner',
+                 GITHUB_REPOSITORY_OWNER='owner',DELIVERY_MODE='backup-live')
+        self.assertTrue(d.trusted_trigger(env))
+        self.assertTrue(d.trusted_trigger(dict(GITHUB_EVENT_NAME='schedule')))
+        for changes in [dict(GITHUB_ACTOR='other'),dict(DELIVERY_MODE='draft'),
+                        dict(DELIVERY_MODE='historical-test'),dict(GITHUB_EVENT_NAME='repository_dispatch')]:
+            self.assertFalse(d.trusted_trigger(dict(env,**changes)))
+
+    def test_both_schedulers_share_history(self):
+        for one,two in [('workflow_dispatch','schedule'),('schedule','workflow_dispatch')]:
+            runs=[dict(id=rid,event=event,head_branch='main') for rid,event in [(1,one),(2,two)]]
+            def mock(path):
+                if path.startswith('workflows'):
+                    self.assertNotIn('event=',path)
+                    return dict(total_count=2,workflow_runs=runs)
+                rid=path.split('/')[1]
+                names=[f'oi-start-{DAY}-{rid}',f'oi-receipts-{DAY}-{rid}']
+                if rid=='1':
+                    names.append('oi-schedule-'+str(DAY))
+                return dict(total_count=len(names),artifacts=[dict(name=n,expired=False) for n in names])
+            with patch.dict(os.environ,GITHUB_RUN_ID='3'),patch.object(previous,'api',mock):
+                self.assertEqual(previous.history(DAY),(1,2))
+
     def test_html(self):
         parts=[f'<b>{tag} {i}/4</b> F&O' for tag in ('Part','பகுதி','ഭാഗം') for i in range(1,5)]
         checked=d.prepare(parts)

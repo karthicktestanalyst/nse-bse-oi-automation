@@ -22,7 +22,7 @@ def download(run,name):
 
 def history(day):
     # Every potential sender must be accounted for, even if its runner disappeared.
-    rows=api(f'workflows/daily.yml/runs?event=schedule&branch=main&created={day}&per_page=100')
+    rows=api(f'workflows/daily.yml/runs?branch=main&created={day}&per_page=100')
     if rows['total_count']>=100:
         raise RuntimeError('Incomplete workflow history')
     source=None
@@ -31,7 +31,9 @@ def history(day):
         rid=run['id']
         if rid==int(os.environ['GITHUB_RUN_ID']):
             continue
-        if run['event']!='schedule' or run['head_branch']!='main':
+        if run['event'] not in ('schedule','workflow_dispatch'):
+            continue
+        if run['head_branch']!='main':
             raise RuntimeError('Untrusted history')
         artifacts=api(f'runs/{rid}/artifacts?per_page=100')
         names={a['name'] for a in artifacts['artifacts'] if not a['expired']}
@@ -62,6 +64,12 @@ def history(day):
 def main():
     day=datetime.now(IST).date()
     source,receipt=history(day)
+    # Fail closed if the workflow list has not caught up with published artifacts.
+    name='oi-schedule-'+str(day)
+    matches=api('artifacts?name='+name+'&per_page=100')
+    if matches['total_count']!=int(source is not None) or any(
+            a['workflow_run']['id']!=source for a in matches['artifacts']):
+        raise RuntimeError('Archive and run history disagree. Wait for the next check.')
     if not source:
         output('pending','yes')
         return
