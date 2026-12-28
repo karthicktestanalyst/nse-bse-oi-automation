@@ -1569,7 +1569,22 @@ def _telegram_post(req, timeout):
         return result
     except urllib.error.HTTPError as exc:
         if exc.code in (400,401,403,404,413,429):
-            raise Rejected(f"Telegram rejected request (HTTP {exc.code}).") from None
+            reason = 'unclassified'
+            try:
+                error = json.loads(exc.read(8192))
+                desc = error.get('description','').lower()
+                for hint in ('migrated','upgraded','not enough rights','chat not found',
+                             'message is too long','message text is empty',"can't parse entities",
+                             'topic closed','topic_closed','bot was kicked','write forbidden',
+                             'not allowed','not a member','not enough permissions','too many requests'):
+                    if hint in desc:
+                        reason = hint
+                        break
+                if error.get('parameters',{}).get('migrate_to_chat_id'):
+                    reason = 'group migrated to supergroup'
+            except (OSError,ValueError,AttributeError):
+                pass
+            raise Rejected(f"Telegram rejected request (HTTP {exc.code}, {reason}).") from None
         raise RuntimeError(f"Telegram HTTP {exc.code}. Check delivery before retrying.") from None
     except Exception:
         raise RuntimeError("Telegram request failed. Check delivery before retrying.") from None
